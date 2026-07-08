@@ -1,0 +1,625 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>最新消息</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --line: #dbe4ee;
+      --line-strong: #c8d4e1;
+      --text: #172033;
+      --muted: #64748b;
+      --subtle: #94a3b8;
+      --primary: #2563eb;
+      --ok: #0f766e;
+      --ok-soft: #dcf7f2;
+      --warn: #b45309;
+      --warn-soft: #fff3d6;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif;
+      color: var(--text);
+      background:
+        linear-gradient(180deg, rgba(232, 240, 255, 0.95), rgba(244, 247, 251, 0.35) 280px),
+        var(--bg);
+    }
+
+    .page {
+      width: min(1180px, calc(100% - 36px));
+      margin: 0 auto;
+      padding: 24px 0 34px;
+    }
+
+    .header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+
+    h1 {
+      margin-bottom: 8px;
+      font-size: clamp(26px, 3vw, 38px);
+      line-height: 1.12;
+    }
+
+    .header p:not(.eyebrow) {
+      max-width: 760px;
+      margin-bottom: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link, button {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 13px;
+      border: 1px solid #1d4ed8;
+      border-radius: 8px;
+      color: #ffffff;
+      background: var(--primary);
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .nav-link:hover, button:hover { background: #1d4ed8; }
+
+    .timestamp, .connection {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--muted);
+      font-size: 13px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--subtle);
+      flex: 0 0 auto;
+    }
+
+    .dot.online { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.offline { background: var(--danger); }
+
+    .summary-bar {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      min-height: 88px;
+      padding: 15px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: var(--shadow);
+    }
+
+    .metric label {
+      display: block;
+      margin-bottom: 9px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .metric strong {
+      display: block;
+      font-size: 26px;
+      line-height: 1.15;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #ffffff, #fbfdff);
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.25;
+    }
+
+    .panel-head p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .panel-body { padding: 16px 18px 18px; }
+
+    .filters {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .filter-btn {
+      min-height: 34px;
+      border: 1px solid var(--line-strong);
+      color: #475569;
+      background: #ffffff;
+      font-size: 13px;
+    }
+
+    .filter-btn:hover, .filter-btn.active {
+      color: #ffffff;
+      border-color: #1d4ed8;
+      background: var(--primary);
+    }
+
+    .events-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .event-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .card-main { padding: 14px; }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .title-group { min-width: 0; }
+
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .card-meta {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 4px 9px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .badge.ok {
+      color: var(--ok);
+      background: var(--ok-soft);
+      border-color: rgba(15, 118, 110, 0.16);
+    }
+
+    .badge.warn {
+      color: var(--warn);
+      background: var(--warn-soft);
+      border-color: rgba(180, 83, 9, 0.18);
+    }
+
+    .badge.alert {
+      color: var(--danger);
+      background: var(--danger-soft);
+      border-color: rgba(185, 28, 28, 0.16);
+    }
+
+    .summary {
+      margin: 0 0 12px;
+      color: #334155;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .field {
+      min-height: 64px;
+      padding: 10px;
+      border: 1px solid #e6edf5;
+      border-radius: 8px;
+      background: var(--surface-soft);
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .field strong {
+      display: block;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .compact-list {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 25px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      color: #475569;
+      background: #eef2f7;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    audio {
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    .empty {
+      padding: 22px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 8px;
+      color: var(--muted);
+      background: var(--surface-soft);
+      text-align: center;
+      font-size: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .header { grid-template-columns: 1fr; align-items: start; }
+      .toolbar { justify-content: flex-start; }
+      .summary-bar { grid-template-columns: 1fr; }
+      .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 560px) {
+      .page { width: min(100% - 24px, 1180px); padding-top: 16px; }
+      .panel-head { align-items: flex-start; flex-direction: column; }
+      .field-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div>
+        <p class="eyebrow">消息中心</p>
+        <h1>最新消息</h1>
+        <p>这里集中查看设备上报、语音消息、主动求救和摔倒告警。页面仍然只展示整理后的中文业务信息，不显示原始编码内容。</p>
+      </div>
+      <div class="toolbar">
+        <a class="nav-link" href="/">返回主页面</a>
+        <div class="connection"><span class="dot" id="ws-dot"></span><span id="ws-state">连接中</span></div>
+        <div class="timestamp" id="clock">--</div>
+      </div>
+    </header>
+
+    <section class="summary-bar" aria-label="消息概览">
+      <div class="metric">
+        <label>消息总数</label>
+        <strong id="metric-total">-</strong>
+      </div>
+      <div class="metric">
+        <label>告警消息</label>
+        <strong id="metric-alerts">-</strong>
+      </div>
+      <div class="metric">
+        <label>语音消息</label>
+        <strong id="metric-voice">-</strong>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>消息列表</h2>
+          <p>默认显示最近 100 条消息，可按类型快速筛选。</p>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="filters" aria-label="消息筛选">
+          <button class="filter-btn active" data-filter="all">全部</button>
+          <button class="filter-btn" data-filter="alert">告警</button>
+          <button class="filter-btn" data-filter="voice_message">语音</button>
+          <button class="filter-btn" data-filter="telemetry">状态</button>
+        </div>
+        <div class="events-list" id="events-list"><div class="empty">正在读取最新消息</div></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const eventTypeLabels = {
+      telemetry: "状态上报",
+      voice_message: "语音消息",
+      rescue_request: "主动求救",
+      fall_detected: "摔倒告警",
+      alert: "告警消息",
+      status: "设备状态"
+    };
+
+    const fieldLabels = {
+      temp: "温度",
+      humi: "湿度",
+      person_count: "人员数量",
+      person_detected: "检测到人员",
+      person_distance: "最近距离",
+      fall_detected: "摔倒状态",
+      rescue_pending: "救援请求",
+      vision_mode: "视觉模式",
+      camera_device: "摄像头",
+      message_source: "消息来源",
+      audio_duration_ms: "语音时长",
+      dispatch_status: "派遣状态",
+      dispatch_assignee: "派遣人员",
+      dispatch_updated_at: "派遣时间",
+      latitude: "纬度",
+      longitude: "经度",
+      location: "位置"
+    };
+
+    const hiddenPayloadKeys = new Set(["event_type", "device", "device_id", "timestamp", "contact_server"]);
+    let allEvents = [];
+    let activeFilter = "all";
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function formatDate(value) {
+      if (!value) return "-";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString("zh-CN", { hour12: false });
+    }
+
+    function boolText(value) {
+      if (value === true || value === 1 || value === "1" || String(value).toLowerCase() === "true") return "是";
+      if (value === false || value === 0 || value === "0" || String(value).toLowerCase() === "false") return "否";
+      return value ?? "-";
+    }
+
+    function valueWithUnit(key, value) {
+      if (value === null || value === undefined || value === "") return "-";
+      if (["fall_detected", "rescue_pending", "person_detected"].includes(key)) return boolText(value);
+      if (key === "temp") return `${value} °C`;
+      if (key === "humi") return `${value} %`;
+      if (key === "person_distance") return `${value} m`;
+      if (key === "audio_duration_ms") return `${Math.round(Number(value) / 1000)} 秒`;
+      if (key === "dispatch_status") return value === "dispatched" ? "已派遣" : String(value);
+      if (key === "dispatch_updated_at") return formatDate(value);
+      return value;
+    }
+
+    function eventTypeLabel(type) {
+      return eventTypeLabels[type] || type || "消息";
+    }
+
+    function statusBadge(text, tone = "ok") {
+      return `<span class="badge ${tone}">${escapeHtml(text)}</span>`;
+    }
+
+    function eventTone(event) {
+      const payload = event.payload || {};
+      if (event.event_type === "rescue_request" || event.event_type === "fall_detected" || boolText(payload.fall_detected) === "是" || boolText(payload.rescue_pending) === "是") return "alert";
+      if (event.event_type === "voice_message") return "warn";
+      return "ok";
+    }
+
+    function isAlertEvent(event) {
+      return eventTone(event) === "alert";
+    }
+
+    function meaningfulFields(payload = {}) {
+      const preferredOrder = [
+        "temp", "humi", "person_count", "person_detected", "person_distance", "fall_detected",
+        "rescue_pending", "vision_mode", "camera_device", "message_source", "audio_duration_ms",
+        "latitude", "longitude", "location", "dispatch_status", "dispatch_assignee", "dispatch_updated_at"
+      ];
+      return preferredOrder
+        .filter(key => !hiddenPayloadKeys.has(key) && payload[key] !== undefined && payload[key] !== null && payload[key] !== "")
+        .map(key => ({ key, label: fieldLabels[key] || key, value: valueWithUnit(key, payload[key]) }));
+    }
+
+    function buildSummary(event) {
+      const payload = event.payload || {};
+      if (event.event_type === "rescue_request") return "设备发起主动求救，请尽快确认现场情况并安排救援。";
+      if (event.event_type === "fall_detected" || boolText(payload.fall_detected) === "是") return "检测到疑似摔倒，需要人工复核并及时处理。";
+      if (event.event_type === "voice_message") return "收到来自设备端的语音消息，可直接播放确认现场情况。";
+      const parts = [];
+      if (payload.temp !== undefined) parts.push(`温度 ${valueWithUnit("temp", payload.temp)}`);
+      if (payload.humi !== undefined) parts.push(`湿度 ${valueWithUnit("humi", payload.humi)}`);
+      if (payload.person_count !== undefined) parts.push(`人员 ${payload.person_count} 人`);
+      if (payload.person_distance !== undefined) parts.push(`最近距离 ${valueWithUnit("person_distance", payload.person_distance)}`);
+      return parts.length ? parts.join("，") : "收到一条设备消息。";
+    }
+
+    function renderFields(fields) {
+      if (!fields.length) return `<div class="compact-list"><span class="pill">暂无更多可读信息</span></div>`;
+      return `<div class="field-grid">${fields.map(item => `
+        <div class="field">
+          <label>${escapeHtml(item.label)}</label>
+          <strong>${escapeHtml(item.value)}</strong>
+        </div>
+      `).join("")}</div>`;
+    }
+
+    function renderEvent(event) {
+      const fields = meaningfulFields(event.payload || {});
+      const title = eventTypeLabel(event.event_type);
+      return `
+        <article class="event-card">
+          <div class="card-main">
+            <div class="card-top">
+              <div class="title-group">
+                <h3 class="card-title">${escapeHtml(title)}</h3>
+                <div class="card-meta">${escapeHtml(event.device_id || "unknown-device")} · ${escapeHtml(formatDate(event.timestamp_server))}</div>
+              </div>
+              ${statusBadge(title, eventTone(event))}
+            </div>
+            <p class="summary">${escapeHtml(buildSummary(event))}</p>
+            ${renderFields(fields)}
+            ${event.media_url ? `<audio controls preload="none"><source src="${escapeHtml(event.media_url)}" type="audio/wav" /></audio>` : ""}
+          </div>
+        </article>
+      `;
+    }
+
+    function filteredEvents() {
+      if (activeFilter === "all") return allEvents;
+      if (activeFilter === "alert") return allEvents.filter(isAlertEvent);
+      return allEvents.filter(event => event.event_type === activeFilter);
+    }
+
+    function renderEvents() {
+      const events = filteredEvents();
+      document.getElementById("events-list").innerHTML = events.length ? events.map(renderEvent).join("") : `<div class="empty">当前筛选条件下暂无消息</div>`;
+    }
+
+    function updateMetrics() {
+      document.getElementById("metric-total").textContent = allEvents.length;
+      document.getElementById("metric-alerts").textContent = allEvents.filter(isAlertEvent).length;
+      document.getElementById("metric-voice").textContent = allEvents.filter(event => event.event_type === "voice_message").length;
+    }
+
+    async function refreshEvents() {
+      const resp = await fetch("/api/v1/dashboard/events");
+      if (!resp.ok) return;
+      allEvents = await resp.json();
+      updateMetrics();
+      renderEvents();
+    }
+
+    function setupFilters() {
+      document.querySelectorAll(".filter-btn").forEach(button => {
+        button.addEventListener("click", () => {
+          activeFilter = button.dataset.filter;
+          document.querySelectorAll(".filter-btn").forEach(item => item.classList.toggle("active", item === button));
+          renderEvents();
+        });
+      });
+    }
+
+    function updateClock() {
+      document.getElementById("clock").textContent = new Date().toLocaleString("zh-CN", { hour12: false });
+    }
+
+    function setConnection(state, text) {
+      const dot = document.getElementById("ws-dot");
+      dot.className = `dot ${state}`;
+      document.getElementById("ws-state").textContent = text;
+    }
+
+    function setupRealtime() {
+      const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${protocol}://${window.location.host}/ws/dashboard`);
+      ws.onmessage = async () => refreshEvents();
+      ws.onopen = () => {
+        setConnection("online", "实时连接");
+        ws.send("ping");
+      };
+      ws.onerror = () => setConnection("warn", "连接异常");
+      ws.onclose = () => {
+        setConnection("offline", "正在重连");
+        setTimeout(setupRealtime, 2000);
+      };
+    }
+
+    setupFilters();
+    updateClock();
+    refreshEvents();
+    setupRealtime();
+    setInterval(updateClock, 1000);
+    setInterval(refreshEvents, 15000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,333 @@
+# RK3588 火灾救援智能头盔
+
+这是一个面向 RK3588 的火灾救援场景原型，目标是把摄像头识别、摔倒检测、语音识别、本地大模型问答和服务器通信整合到同一套边缘端程序中。
+
+## 当前能力
+
+- `rknn_yolov5_demo`：摄像头目标识别，重点是人员识别
+- `streaming-zh-model`：流式语音识别，输出完整句子的最终文本
+- `deepseek/llm_demo`：本地 DeepSeek 问答
+- `fall_detect`：MPU6050 摔倒检测
+- `sender.py`：向服务器上传测试数据，后续可扩展为正式遥测通道
+- `environment_sensor_check.py`：温湿度、光照、运动环境传感器综合检测
+- `sht3x_sensor.py`：SHT3X-DIS 温湿度传感器测试脚本
+- `usb_camera_preview.py`：USB 摄像头预览脚本
+- `ir_person_detector.py`：红外相机人体识别基线脚本
+- `ai_helmet_core.py`：当前的集成入口，负责视觉、语音和回答流程串联
+
+## 项目结构
+
+```text
+README                     项目说明
+AGENTS.md                  给 Codex 的项目操作说明
+launcher.py                统一启动入口
+launcher_config.py         启动模式公共配置
+helmet_ui.py               触控运行界面
+helmet_runtime.py          运行态控制器，负责实时检测与状态同步
+ai_helmet_core.py          集成入口
+sender.py                  服务器传输测试脚本
+environment_sensor_check.py 温湿度、光照、运动环境传感器综合检测
+sht3x_sensor.py            SHT3X-DIS 温湿度测试脚本
+usb_camera_preview.py      USB 摄像头预览脚本
+ir_person_detector.py      红外相机人体识别基线脚本
+deepseek/                  DeepSeek 推理程序和模型
+rknn_yolov5_demo/          YOLOv5 视觉识别程序和模型
+streaming-zh-model/        流式语音识别模型和脚本
+fall_detect                摔倒检测程序
+mpu/                       MPU6050 相关代码
+logs/                      运行日志
+.tts_cache/                本地 TTS 缓存和预缓存警报音频
+server/                    可部署服务端原型（FastAPI）
+```
+
+## 统一启动方式
+
+先用根目录启动器运行，不需要再手动进入子目录：
+
+```bash
+python3 launcher.py
+```
+
+默认行为分两种：
+
+- 如果当前环境存在图形显示（`DISPLAY` 或 `WAYLAND_DISPLAY` 可用），会优先进入触控界面
+- 如果当前环境没有图形显示，会回退到原来的完整主程序
+
+无图形环境下默认启动的还是完整头盔主程序：
+
+- `ai_helmet_core.py`
+
+也就是视觉/语音/本地回答和温湿度上报一起运行。现在温湿度上传已经并入主控程序，不需要再额外并行启动 `sender.py`。
+
+如果要显式启动触控界面：
+
+```bash
+python3 launcher.py ui
+```
+
+如果要在桌面环境下用非全屏窗口调试触控界面：
+
+```bash
+python3 launcher.py ui -- --windowed
+```
+
+### 板端摄像头节点
+
+这块板子上当前实测的节点映射如下：
+
+- `/dev/video21`：USB 2.0 Camera，可见光摄像头主采集节点
+- `/dev/video22`：USB 2.0 Camera metadata 节点，不作为图像采集默认节点
+- `/dev/video23`：Mino17 红外热成像主采集节点
+- `/dev/video24`：Mino17 metadata 节点，不作为图像采集默认节点
+- `/dev/video0`、`/dev/video11`：RKISP/MIPI 相关节点，视板端驱动而定
+
+现在可见光识别默认优先使用 `/dev/video21`，红外识别默认优先使用 `/dev/video23`。如果你要跑可见光识别主界面，建议直接用统一入口：
+
+```bash
+python3 launcher.py main -- --vision-mode visible
+```
+
+如果你要从 SSH 打开板端显示器上的图形界面：
+
+```bash
+export DISPLAY=:0
+export XAUTHORITY=/home/elf/.Xauthority
+python3 launcher.py ui -- --windowed
+```
+
+如果要单独验证可见光识别脚本，也可以直接运行：
+
+```bash
+python3 rknn_yolov5_demo/python/camera_yolov5.py --device /dev/video21
+```
+
+### 触控界面能力
+
+`helmet_ui.py` 现在是“正常运行态”的主界面，不是单独的功能选择器。启动后会直接进入整套系统运行，并在界面中持续展示：
+
+- 左侧实时画面区：常驻显示摄像头回传图像和检测叠加信息
+- 右侧环境感知区：显示温度、湿度等基础传感器状态
+- 右侧设备状态区：显示设备 ID、网络地址、服务器、摄像头状态、语音状态和安全状态
+- 右侧触控操作区：支持切换可见光/红外模式、手动刷新温湿度、一键求援、按住录音呼叫总部
+
+适合直接部署在带触控显示器的 RK3588 设备上，作为整机默认操作界面。
+
+## 服务端原型
+
+仓库内现在带了一个可直接部署的服务端原型，目录：
+
+```text
+server/app.py              FastAPI 主程序
+server/run_server.py       启动脚本
+server/config.py           服务端配置
+server/database.py         数据库初始化
+server/models.py           SQLite 数据模型
+server/service.py          事件与文件存储逻辑
+server/templates/          简单网页控制台
+server/PROTOCOL.md         板子到服务器的数据协议说明
+```
+
+### 启动方式
+
+```bash
+python3 server/run_server.py
+```
+
+默认监听：
+
+- `0.0.0.0:5000`
+
+启动后可访问：
+
+- `http://<server-ip>:5000/` 总部控制台页面
+- `POST /api/upload` 兼容旧版 `sender.py`
+- `POST /api/v1/telemetry` 标准遥测上报
+- `POST /api/v1/events` 标准事件上报
+- `POST /api/v1/voice-messages` 总部语音消息上传
+
+### 服务端特点
+
+- 兼容旧版 JSON 上报
+- 支持 `multipart/form-data` 音频上传
+- 元数据默认存 SQLite
+- 语音文件默认存 `server/data/uploads/`
+- 提供总部控制台，可查看设备温湿度、当前状态、救援请求和语音回放
+- 救援请求会单独高亮显示，可直接在页面点击“已派出人员”
+
+### 可选环境变量
+
+- `HELMET_SERVER_HOST`
+- `HELMET_SERVER_PORT`
+- `HELMET_SERVER_DATA_DIR`
+- `HELMET_SERVER_UPLOAD_DIR`
+- `HELMET_SERVER_DB_PATH`
+- `HELMET_SERVER_API_TOKEN`
+
+### 板卡上传地址
+
+板卡端默认通过 `HELMEET_SERVER_URL` 上传遥测和兼容 multipart 语音消息：
+
+```bash
+export HELMEET_SERVER_URL=http://<server-ip>:5000/api/upload
+```
+
+如果遥测改用标准接口 `/api/v1/telemetry`，语音上传会默认推导到同一服务下的 `/api/v1/voice-messages`。也可以显式指定：
+
+```bash
+export HELMEET_VOICE_SERVER_URL=http://<server-ip>:5000/api/v1/voice-messages
+```
+
+如果只想运行主程序集成入口并关闭上报，可以使用：
+
+```bash
+python3 launcher.py core -- --disable-telemetry
+```
+
+也可以单独启动某个模块：
+
+```bash
+python3 launcher.py vision
+python3 launcher.py camera
+python3 launcher.py irperson
+python3 launcher.py asr
+python3 launcher.py fall
+python3 launcher.py sensor
+python3 launcher.py sht3x
+python3 launcher.py gy30 -- --scan
+python3 launcher.py sender
+python3 launcher.py ui
+```
+
+## 运行示例
+
+下面这些是底层模块的直接调试命令，日常使用优先走 `launcher.py`。
+
+DeepSeek 本地问答：
+
+```bash
+cd deepseek
+./llm_demo DeepSeek-R1-Distill-Qwen-1.5B_W8A8_RK3588.rkllm 10000 10000
+```
+
+流式中文语音识别：
+
+```bash
+cd streaming-zh-model
+python3 realtime_ast.py
+```
+
+YOLOv5 摄像头识别：
+
+```bash
+cd rknn_yolov5_demo/python
+python3 camera_yolov5.py
+```
+
+USB 可见光摄像头预览：
+
+```bash
+python3 usb_camera_preview.py
+python3 launcher.py camera
+```
+
+预览说明：
+
+- 默认使用伪彩色显示
+- 亮黄/白色表示相对更热
+- 紫黑色表示相对更冷
+- 如果切到灰度模式，越亮表示相对更热
+- 这是相对热分布，不一定是绝对摄氏温度
+
+红外人体识别基线：
+
+```bash
+python3 ir_person_detector.py
+python3 launcher.py irperson
+```
+
+说明：
+
+- 这版是“可见光 YOLOv5 + 红外预处理”的基线方案
+- 输入会先做灰度增强、归一化、伪彩色，再送入现有 `yolov5.rknn`
+- 只保留 `person` 检测结果
+- 适合快速验证，不代表最终火灾场景效果
+
+测试上报脚本：
+
+```bash
+python3 sender.py
+```
+
+环境传感器综合检测：
+
+```bash
+python3 launcher.py sensor
+```
+
+单独温湿度传感器测试：
+
+```bash
+python3 sht3x_sensor.py
+python3 launcher.py sht3x
+```
+
+集成入口：
+
+```bash
+python3 launcher.py
+```
+
+主控程序切到红外模式：
+
+```bash
+python3 launcher.py main -- --vision-mode ir
+```
+
+## 数据上报
+
+`sender.py` 现在默认从 `SHT3X-DIS` 读取真实温湿度并上报，当前默认配置为：
+
+- I2C 总线：`/dev/i2c-7`
+- I2C 地址：`0x44`
+
+也可以通过环境变量覆盖：
+
+- `HELMEET_SHT3X_BUS`
+- `HELMEET_SHT3X_ADDR`
+
+## GY-30 光照传感器调试
+
+`gy30_sensor.py` 用于从仓库根目录直接调试 GY-30/BH1750 光照传感器。GY-30 常见 I2C 地址为 `0x23`，ADDR 引脚拉高时通常为 `0x5c`。
+
+先扫描所有可见 I2C 总线：
+
+```bash
+sudo python3 launcher.py gy30 -- --scan
+```
+
+如果已经确认总线和地址，可以直接读取 lux 值：
+
+```bash
+sudo python3 launcher.py gy30 -- --bus /dev/i2c-7 --addr 0x23 --count 5
+```
+
+也可以通过环境变量覆盖默认值：
+
+- `HELMEET_GY30_BUS`
+- `HELMEET_GY30_ADDR`
+
+同时仍然保留 `temp`、`humi`、`device` 字段，并预留了扩展字段入口，后续可以继续接入：
+
+- `person_detected`
+- `fall_detected`
+- `voice_text`
+- `assistant_reply`
+- `rescue_worker_status`
+- 其他传感器状态
+
+## 后续方向
+
+- 把“感知、决策、上报、播报”拆成独立模块
+- 把 DeepSeek / Copaw / 其他模型统一成 agent 接口
+- 统一服务器传输协议，避免测试字段和正式字段混用
+- 把告警、人员识别、摔倒检测、语音问答做成可配置开关

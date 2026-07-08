@@ -1,0 +1,1111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>救援指挥控制台</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --panel: #ffffff;
+      --line: #dbe4ee;
+      --line-strong: #c8d4e1;
+      --text: #172033;
+      --muted: #64748b;
+      --subtle: #94a3b8;
+      --primary: #2563eb;
+      --primary-soft: #e8f0ff;
+      --ok: #0f766e;
+      --ok-soft: #dcf7f2;
+      --warn: #b45309;
+      --warn-soft: #fff3d6;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", Arial, sans-serif;
+      color: var(--text);
+      background:
+        linear-gradient(180deg, rgba(232, 240, 255, 0.95), rgba(244, 247, 251, 0.35) 280px),
+        var(--bg);
+    }
+
+    .page {
+      width: min(1480px, calc(100% - 36px));
+      margin: 0 auto;
+      padding: 24px 0 34px;
+    }
+
+    .header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 18px;
+      align-items: end;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--primary);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+
+    .header h1 {
+      margin-bottom: 8px;
+      font-size: clamp(26px, 3vw, 38px);
+      line-height: 1.12;
+      letter-spacing: 0;
+    }
+
+    .header p {
+      max-width: 780px;
+      margin-bottom: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 13px;
+      border: 1px solid #1d4ed8;
+      border-radius: 8px;
+      color: #ffffff;
+      background: var(--primary);
+      font-size: 14px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .nav-link:hover { background: #1d4ed8; }
+    .timestamp, .connection {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.78);
+      color: var(--muted);
+      font-size: 13px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--subtle);
+      flex: 0 0 auto;
+    }
+
+    .dot.online { background: var(--ok); }
+    .dot.warn { background: var(--warn); }
+    .dot.offline { background: var(--danger); }
+
+    .overview {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 12px;
+      margin: 18px 0;
+    }
+
+    .metric {
+      min-height: 112px;
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: var(--shadow);
+    }
+
+    .metric label {
+      display: block;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .metric strong {
+      display: block;
+      min-height: 36px;
+      font-size: 30px;
+      line-height: 1.1;
+      overflow-wrap: anywhere;
+    }
+
+    .metric strong.compact {
+      font-size: 21px;
+      line-height: 1.2;
+    }
+
+    .metric span {
+      display: block;
+      margin-top: 9px;
+      color: var(--subtle);
+      font-size: 12px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(360px, 0.68fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .stack {
+      display: grid;
+      gap: 16px;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(180deg, #ffffff, #fbfdff);
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 17px;
+      line-height: 1.25;
+    }
+
+    .panel-head p {
+      margin: 5px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .panel-body {
+      padding: 16px 18px 18px;
+    }
+
+    .chart-meta {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .legend i {
+      width: 18px;
+      height: 4px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    canvas {
+      width: 100%;
+      height: 280px;
+      display: block;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfdff;
+    }
+
+    .situation-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .situation-tile {
+      min-height: 128px;
+      padding: 13px;
+      border: 1px solid #e6edf5;
+      border-radius: 8px;
+      background: var(--surface-soft);
+    }
+
+    .situation-tile label {
+      display: block;
+      margin-bottom: 9px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .situation-tile strong {
+      display: block;
+      min-height: 26px;
+      color: var(--text);
+      font-size: 18px;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .situation-tile span {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    .map-link {
+      display: inline-flex;
+      margin-top: 8px;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .map-link:hover { text-decoration: underline; }
+
+    .device-list,
+    .event-list,
+    .rescue-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .device-card,
+    .event-card,
+    .rescue-card {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .card-main {
+      padding: 14px;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .title-group {
+      min-width: 0;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .card-meta {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 4px 9px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+
+    .badge.ok {
+      color: var(--ok);
+      background: var(--ok-soft);
+      border-color: rgba(15, 118, 110, 0.16);
+    }
+
+    .badge.warn {
+      color: var(--warn);
+      background: var(--warn-soft);
+      border-color: rgba(180, 83, 9, 0.18);
+    }
+
+    .badge.alert {
+      color: var(--danger);
+      background: var(--danger-soft);
+      border-color: rgba(185, 28, 28, 0.16);
+    }
+
+    .badge.neutral {
+      color: #475569;
+      background: #eef2f7;
+      border-color: var(--line);
+    }
+
+    .summary {
+      margin: 0 0 12px;
+      color: #334155;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .field {
+      min-height: 66px;
+      padding: 10px;
+      border: 1px solid #e6edf5;
+      border-radius: 8px;
+      background: var(--surface-soft);
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    .field strong {
+      display: block;
+      color: var(--text);
+      font-size: 15px;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    audio {
+      width: 100%;
+      margin-top: 12px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    button {
+      min-height: 38px;
+      border: 1px solid #1d4ed8;
+      border-radius: 8px;
+      padding: 8px 13px;
+      color: #ffffff;
+      background: var(--primary);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover:not(:disabled) { background: #1d4ed8; }
+    button:disabled { opacity: 0.52; cursor: not-allowed; }
+
+    .empty {
+      padding: 22px;
+      border: 1px dashed var(--line-strong);
+      border-radius: 8px;
+      color: var(--muted);
+      background: var(--surface-soft);
+      text-align: center;
+      font-size: 14px;
+    }
+
+    .compact-list {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 25px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      color: #475569;
+      background: #eef2f7;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+
+    @media (max-width: 1180px) {
+      .layout { grid-template-columns: 1fr; }
+      .overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .situation-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 760px) {
+      .page { width: min(100% - 24px, 1480px); padding-top: 16px; }
+      .header { grid-template-columns: 1fr; align-items: start; }
+      .toolbar { justify-content: flex-start; }
+      .overview { grid-template-columns: 1fr; }
+      .situation-grid { grid-template-columns: 1fr; }
+      .field-grid { grid-template-columns: 1fr; }
+      .panel-head { align-items: flex-start; flex-direction: column; }
+      canvas { height: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="header">
+      <div>
+        <p class="eyebrow">实时救援调度</p>
+        <h1>智能头盔救援指挥控制台</h1>
+        <p>统一查看环境、定位、视觉识别、摔倒告警、求援状态和总部消息，作为火场救援头盔的实时指挥界面。</p>
+      </div>
+      <div class="toolbar">
+        <div class="connection"><span class="dot" id="ws-dot"></span><span id="ws-state">连接中</span></div>
+        <a class="nav-link" href="/messages">查看最新消息</a>
+        <div class="timestamp" id="clock">--</div>
+      </div>
+    </header>
+
+    <section class="overview" aria-label="状态概览">
+      <div class="metric">
+        <label>在线设备</label>
+        <strong id="metric-devices">{{ devices|length }}</strong>
+        <span>最近上报的设备数量</span>
+      </div>
+      <div class="metric">
+        <label>待处理救援</label>
+        <strong id="metric-rescue">{{ rescue_events|selectattr('rescue_status', 'ne', 'dispatched')|list|length }}</strong>
+        <span>需要人工确认或派遣</span>
+      </div>
+      <div class="metric">
+        <label>最新定位</label>
+        <strong class="compact" id="metric-location">{{ (devices[0].latest_latitude ~ ", " ~ devices[0].latest_longitude) if devices and devices[0].latest_latitude and devices[0].latest_longitude else "-" }}</strong>
+        <span>经纬度坐标</span>
+      </div>
+      <div class="metric">
+        <label>环境数据</label>
+        <strong class="compact" id="metric-env">{{ (devices[0].latest_temp ~ " °C / " ~ devices[0].latest_humi ~ " %") if devices and devices[0].latest_temp and devices[0].latest_humi else "-" }}</strong>
+        <span>温度 / 湿度</span>
+      </div>
+      <div class="metric">
+        <label>视觉状态</label>
+        <strong class="compact" id="metric-vision">{{ devices[0].latest_vision_mode if devices else "-" }}</strong>
+        <span>当前识别模式</span>
+      </div>
+      <div class="metric">
+        <label>总部语音</label>
+        <strong id="metric-voice">-</strong>
+        <span>最近收到的语音消息</span>
+      </div>
+    </section>
+
+    <section class="layout">
+      <div class="stack">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>统一态势</h2>
+              <p>最近在线设备的环境、定位、视觉、安全和消息状态</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="situation-grid" id="situation-grid"><div class="empty">正在读取现场态势</div></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>温湿度趋势</h2>
+              <p id="chart-device-label">最近上报数据</p>
+            </div>
+            <div class="chart-meta">
+              <span class="legend"><i style="background:#f59e0b"></i>温度</span>
+              <span class="legend"><i style="background:#14b8a6"></i>湿度</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <canvas id="telemetry-chart" width="900" height="280"></canvas>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>设备状态</h2>
+              <p>按最近上报时间排序</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="device-list" id="device-list"><div class="empty">正在读取设备状态</div></div>
+          </div>
+        </section>
+
+
+      </div>
+
+      <aside class="stack">
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>救援告警</h2>
+              <p>摔倒和主动求救事件</p>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="rescue-list" id="rescue-list"><div class="empty">正在读取救援告警</div></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h2>总部消息</h2>
+              <p>设备状态、求援和按住呼叫总部语音</p>
+            </div>
+            <a class="map-link" href="/messages">全部消息</a>
+          </div>
+          <div class="panel-body">
+            <div class="event-list" id="event-list"><div class="empty">正在读取总部消息</div></div>
+          </div>
+        </section>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    const initialTelemetryHistory = {{ telemetry_history | tojson }};
+
+    const eventTypeLabels = {
+      telemetry: "状态上报",
+      voice_message: "语音消息",
+      rescue_request: "主动求救",
+      fall_detected: "摔倒告警",
+      alert: "告警消息",
+      status: "设备状态"
+    };
+
+    const fieldLabels = {
+      temp: "温度",
+      humi: "湿度",
+      person_count: "人员数量",
+      person_detected: "检测到人员",
+      person_distance: "最近距离",
+      fall_detected: "摔倒状态",
+      rescue_pending: "救援请求",
+      vision_mode: "视觉模式",
+      camera_device: "摄像头",
+      visible_camera_device: "可见光摄像头",
+      ir_camera_device: "红外摄像头",
+      message_source: "消息来源",
+      audio_duration_ms: "语音时长",
+      light_lux: "光照强度",
+      low_light: "低光照",
+      gps_status: "定位状态",
+      gps_fix_valid: "定位有效",
+      gps_satellites: "卫星数",
+      gps_altitude_m: "海拔",
+      gps_utc_time: "GPS 时间",
+      gps_device: "GPS 设备",
+      gps_error: "定位错误",
+      suspect_limb_detected: "疑似肢体",
+      suspect_limb_count: "疑似肢体数",
+      suspect_limb_distance: "疑似肢体距离",
+      dispatch_status: "派遣状态",
+      dispatch_assignee: "派遣人员",
+      dispatch_updated_at: "派遣时间",
+      latitude: "纬度",
+      longitude: "经度",
+      location: "位置"
+    };
+
+    const hiddenPayloadKeys = new Set([
+      "event_type", "device", "device_id", "timestamp", "contact_server"
+    ]);
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function formatDate(value) {
+      if (!value) return "-";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString("zh-CN", { hour12: false });
+    }
+
+    function boolText(value) {
+      if (value === true || value === 1 || value === "1" || String(value).toLowerCase() === "true") return "是";
+      if (value === false || value === 0 || value === "0" || String(value).toLowerCase() === "false") return "否";
+      return value ?? "-";
+    }
+
+    function numberText(value, digits = 1) {
+      const number = Number(value);
+      if (!Number.isFinite(number)) return "-";
+      return number.toFixed(digits);
+    }
+
+    function gpsStatusText(status) {
+      const labels = {
+        fix: "定位正常",
+        signal: "有卫星信号",
+        no_signal: "未检测到卫星",
+        failed: "定位模块异常",
+        starting: "定位检测中"
+      };
+      return labels[status] || status || "-";
+    }
+
+    function visionModeText(mode) {
+      const labels = {
+        visible: "可见光",
+        ir: "红外",
+        dual: "可见光+红外"
+      };
+      return labels[mode] || mode || "-";
+    }
+
+    function coordinateText(device) {
+      const lat = Number(device?.latest_latitude);
+      const lon = Number(device?.latest_longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return "-";
+      return `${lat.toFixed(7)}, ${lon.toFixed(7)}`;
+    }
+
+    function mapUrl(device) {
+      const lat = Number(device?.latest_latitude);
+      const lon = Number(device?.latest_longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return "";
+      return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=18/${lat}/${lon}`;
+    }
+
+    function environmentText(device) {
+      const temp = device?.latest_temp ? `${device.latest_temp} °C` : "-";
+      const humi = device?.latest_humi ? `${device.latest_humi} %` : "-";
+      return `${temp} / ${humi}`;
+    }
+
+    function valueWithUnit(key, value) {
+      if (value === null || value === undefined || value === "") return "-";
+      if (["fall_detected", "rescue_pending", "person_detected", "low_light", "gps_fix_valid", "suspect_limb_detected"].includes(key)) return boolText(value);
+      if (key === "temp") return `${value} °C`;
+      if (key === "humi") return `${value} %`;
+      if (key === "person_distance" || key === "gps_altitude_m" || key === "suspect_limb_distance") return `${value} m`;
+      if (key === "light_lux") return `${value} lux`;
+      if (key === "latitude" || key === "longitude") return numberText(value, 7);
+      if (key === "gps_status") return gpsStatusText(value);
+      if (key === "vision_mode") return visionModeText(value);
+      if (key === "gps_utc_time") return formatDate(value);
+      if (key === "audio_duration_ms") return `${Math.round(Number(value) / 1000)} 秒`;
+      if (key === "dispatch_status") return value === "dispatched" ? "已派遣" : String(value);
+      if (key === "dispatch_updated_at") return formatDate(value);
+      return value;
+    }
+
+    function eventTypeLabel(type) {
+      return eventTypeLabels[type] || type || "消息";
+    }
+
+    function statusBadge(text, tone = "neutral") {
+      return `<span class="badge ${tone}">${escapeHtml(text)}</span>`;
+    }
+
+    function rescueTone(status) {
+      return status === "dispatched" ? "warn" : "alert";
+    }
+
+    function rescueText(status) {
+      return status === "dispatched" ? "已派遣" : "待处理";
+    }
+
+    function eventTone(event) {
+      const payload = event.payload || {};
+      if (
+        event.event_type === "rescue_request" ||
+        event.event_type === "fall_detected" ||
+        boolText(payload.fall_detected) === "是" ||
+        boolText(payload.rescue_pending) === "是"
+      ) return "alert";
+      if (event.event_type === "voice_message") return "warn";
+      return "ok";
+    }
+
+
+    function meaningfulFields(payload = {}) {
+      const preferredOrder = [
+        "temp", "humi", "light_lux", "low_light", "latitude", "longitude", "gps_status", "gps_satellites",
+        "gps_altitude_m", "gps_utc_time", "person_count", "person_detected", "person_distance",
+        "suspect_limb_detected", "suspect_limb_count", "suspect_limb_distance", "fall_detected",
+        "rescue_pending", "vision_mode", "camera_device", "visible_camera_device", "ir_camera_device",
+        "message_source", "audio_duration_ms", "location", "dispatch_status", "dispatch_assignee",
+        "dispatch_updated_at"
+      ];
+      const fields = [];
+      preferredOrder.forEach(key => {
+        if (payload[key] !== undefined && payload[key] !== null && payload[key] !== "") {
+          fields.push({ key, label: fieldLabels[key] || key, value: valueWithUnit(key, payload[key]) });
+        }
+      });
+      return fields.filter(item => !hiddenPayloadKeys.has(item.key));
+    }
+
+    function buildSummary(event) {
+      const payload = event.payload || {};
+      if (event.event_type === "rescue_request") return "设备发起主动求救，请尽快确认现场情况并安排救援。";
+      if (event.event_type === "fall_detected" || boolText(payload.fall_detected) === "是") return "检测到疑似摔倒，需要人工复核并及时处理。";
+      if (event.event_type === "voice_message") return "收到来自设备端的语音消息，可直接播放确认现场情况。";
+      const parts = [];
+      if (payload.temp !== undefined) parts.push(`温度 ${valueWithUnit("temp", payload.temp)}`);
+      if (payload.humi !== undefined) parts.push(`湿度 ${valueWithUnit("humi", payload.humi)}`);
+      if (payload.latitude !== undefined && payload.longitude !== undefined) parts.push(`定位 ${valueWithUnit("latitude", payload.latitude)}, ${valueWithUnit("longitude", payload.longitude)}`);
+      if (payload.person_count !== undefined) parts.push(`人员 ${payload.person_count} 人`);
+      if (payload.person_distance !== undefined) parts.push(`最近距离 ${valueWithUnit("person_distance", payload.person_distance)}`);
+      return parts.length ? parts.join("，") : "收到一条设备状态消息。";
+    }
+
+    function renderFields(fields) {
+      if (!fields.length) return `<div class="compact-list"><span class="pill">暂无更多可读信息</span></div>`;
+      return `<div class="field-grid">${fields.map(item => `
+        <div class="field">
+          <label>${escapeHtml(item.label)}</label>
+          <strong>${escapeHtml(item.value)}</strong>
+        </div>
+      `).join("")}</div>`;
+    }
+
+    function renderSituation(devices, rescues) {
+      const device = devices[0];
+      if (!device) return `<div class="empty">暂无设备上报</div>`;
+      const pendingRescueCount = rescues.filter(item => item.rescue_status !== "dispatched").length;
+      const coordinate = coordinateText(device);
+      const link = mapUrl(device);
+      const locationAction = link ? `<a class="map-link" href="${escapeHtml(link)}" target="_blank" rel="noopener">打开地图</a>` : "";
+      const fallText = device.latest_fall_detected ? "摔倒告警" : "安全正常";
+      const rescueState = pendingRescueCount ? `${pendingRescueCount} 条待处理` : "无待处理求援";
+      const peopleText = device.latest_person_count !== null && device.latest_person_count !== undefined ? `${device.latest_person_count} 人` : "-";
+      const voiceText = device.latest_last_voice_text || "暂无语音消息";
+      const assistantText = device.latest_last_assistant_reply ? `回复：${device.latest_last_assistant_reply}` : "助手待命";
+      const tiles = [
+        {
+          label: "环境",
+          value: environmentText(device),
+          detail: `光照 ${device.latest_light_lux ? `${device.latest_light_lux} lux` : "-"}`
+        },
+        {
+          label: "定位",
+          value: coordinate,
+          detail: `${gpsStatusText(device.latest_gps_status)} · 卫星 ${device.latest_gps_satellites ?? "-"}`,
+          action: locationAction
+        },
+        {
+          label: "视觉",
+          value: visionModeText(device.latest_vision_mode),
+          detail: `人员 ${peopleText} · 最近距离 ${device.latest_person_distance ? `${device.latest_person_distance} m` : "-"}`
+        },
+        {
+          label: "安全",
+          value: fallText,
+          detail: rescueState
+        },
+        {
+          label: "消息",
+          value: voiceText,
+          detail: assistantText
+        }
+      ];
+      return tiles.map(tile => `
+        <div class="situation-tile">
+          <label>${escapeHtml(tile.label)}</label>
+          <strong>${escapeHtml(tile.value)}</strong>
+          <span>${escapeHtml(tile.detail)}</span>
+          ${tile.action || ""}
+        </div>
+      `).join("");
+    }
+
+    function renderDevice(device) {
+      const alerting = device.latest_rescue_pending || device.latest_fall_detected;
+      const status = device.latest_status_summary || "运行中";
+      const fields = [
+        { label: "温度", value: device.latest_temp ? `${device.latest_temp} °C` : "-" },
+        { label: "湿度", value: device.latest_humi ? `${device.latest_humi} %` : "-" },
+        { label: "光照", value: device.latest_light_lux ? `${device.latest_light_lux} lux` : "-" },
+        { label: "定位状态", value: gpsStatusText(device.latest_gps_status) },
+        { label: "坐标", value: coordinateText(device) },
+        { label: "卫星数", value: device.latest_gps_satellites ?? "-" },
+        { label: "海拔", value: device.latest_gps_altitude_m ? `${device.latest_gps_altitude_m} m` : "-" },
+        { label: "人员数量", value: device.latest_person_count ?? "-" },
+        { label: "最近距离", value: device.latest_person_distance ? `${device.latest_person_distance} m` : "-" },
+        { label: "摔倒状态", value: device.latest_fall_detected ? "已触发" : "正常" },
+        { label: "视觉模式", value: visionModeText(device.latest_vision_mode) },
+        { label: "最新语音", value: device.latest_last_voice_text || "-" }
+      ];
+      return `
+        <article class="device-card">
+          <div class="card-main">
+            <div class="card-top">
+              <div class="title-group">
+                <h3 class="card-title">${escapeHtml(device.device_id || "unknown-device")}</h3>
+                <div class="card-meta">最近在线：${escapeHtml(formatDate(device.last_seen_at))}</div>
+              </div>
+              ${statusBadge(status, alerting ? "alert" : "ok")}
+            </div>
+            ${renderFields(fields)}
+          </div>
+        </article>
+      `;
+    }
+
+    function renderEvent(event) {
+      const fields = meaningfulFields(event.payload || {});
+      const title = eventTypeLabel(event.event_type);
+      const sourceType = event.media_content_type || "audio/wav";
+      return `
+        <article class="event-card">
+          <div class="card-main">
+            <div class="card-top">
+              <div class="title-group">
+                <h3 class="card-title">${escapeHtml(title)}</h3>
+                <div class="card-meta">${escapeHtml(event.device_id || "unknown-device")} · ${escapeHtml(formatDate(event.timestamp_server))}</div>
+              </div>
+              ${statusBadge(title, eventTone(event))}
+            </div>
+            <p class="summary">${escapeHtml(buildSummary(event))}</p>
+            ${renderFields(fields)}
+            ${event.media_url ? `<audio controls preload="none"><source src="${escapeHtml(event.media_url)}" type="${escapeHtml(sourceType)}" /></audio>` : ""}
+          </div>
+        </article>
+      `;
+    }
+
+
+    function renderRescue(event) {
+      const fields = meaningfulFields(event.payload || {});
+      const status = event.rescue_status || "pending";
+      return `
+        <article class="rescue-card" data-event-id="${escapeHtml(event.id)}">
+          <div class="card-main">
+            <div class="card-top">
+              <div class="title-group">
+                <h3 class="card-title">${escapeHtml(event.device_id || "unknown-device")}</h3>
+                <div class="card-meta">${escapeHtml(eventTypeLabel(event.event_type))} · ${escapeHtml(formatDate(event.timestamp_server))}</div>
+              </div>
+              ${statusBadge(rescueText(status), rescueTone(status))}
+            </div>
+            <p class="summary">${escapeHtml(buildSummary(event))}</p>
+            ${renderFields(fields)}
+            <div class="actions">
+              <button onclick="dispatchRescue(${Number(event.id)})" ${status === "dispatched" ? "disabled" : ""}>标记已派遣</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function updateClock() {
+      document.getElementById("clock").textContent = new Date().toLocaleString("zh-CN", { hour12: false });
+    }
+
+    function drawTelemetryChart(points) {
+      const canvas = document.getElementById("telemetry-chart");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
+
+      const padding = { top: 24, right: 18, bottom: 38, left: 52 };
+      const plotWidth = width - padding.left - padding.right;
+      const plotHeight = height - padding.top - padding.bottom;
+
+      ctx.strokeStyle = "#e6edf5";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = padding.top + (plotHeight / 4) * i;
+        ctx.beginPath();
+        ctx.moveTo(padding.left, y);
+        ctx.lineTo(width - padding.right, y);
+        ctx.stroke();
+      }
+
+      if (!points || points.length === 0) {
+        ctx.fillStyle = "#64748b";
+        ctx.font = "14px Microsoft YaHei";
+        ctx.fillText("暂无温湿度历史数据", padding.left, height / 2);
+        document.getElementById("chart-device-label").textContent = "最近上报数据";
+        return;
+      }
+
+      const temps = points.map(p => Number(p.temp)).filter(Number.isFinite);
+      const humis = points.map(p => Number(p.humi)).filter(Number.isFinite);
+      if (!temps.length || !humis.length) return;
+
+      const tempMin = Math.min(...temps);
+      const tempMax = Math.max(...temps);
+      const humiMin = Math.min(...humis);
+      const humiMax = Math.max(...humis);
+      const mapX = index => padding.left + (plotWidth * index) / Math.max(points.length - 1, 1);
+      const mapY = (value, min, max) => {
+        const safeMax = max === min ? max + 1 : max;
+        const ratio = (value - min) / (safeMax - min);
+        return padding.top + plotHeight - ratio * plotHeight;
+      };
+
+      function drawLine(values, min, max, color) {
+        ctx.beginPath();
+        values.forEach((value, index) => {
+          const x = mapX(index);
+          const y = mapY(value, min, max);
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        values.forEach((value, index) => {
+          const x = mapX(index);
+          const y = mapY(value, min, max);
+          ctx.beginPath();
+          ctx.arc(x, y, 3, 0, Math.PI * 2);
+          ctx.fillStyle = color;
+          ctx.fill();
+        });
+      }
+
+      drawLine(points.map(p => Number(p.temp)), tempMin, tempMax, "#f59e0b");
+      drawLine(points.map(p => Number(p.humi)), humiMin, humiMax, "#14b8a6");
+
+      ctx.fillStyle = "#64748b";
+      ctx.font = "12px Microsoft YaHei";
+      ctx.fillText(`温度 ${tempMin.toFixed(1)} - ${tempMax.toFixed(1)} °C`, padding.left, 16);
+      ctx.fillText(`湿度 ${humiMin.toFixed(1)} - ${humiMax.toFixed(1)} %`, width - 190, 16);
+
+      const labels = [0, Math.floor((points.length - 1) / 2), points.length - 1].filter((v, i, arr) => arr.indexOf(v) === i);
+      labels.forEach(index => {
+        const x = mapX(index);
+        ctx.fillText(points[index].timestamp_label || "", x - 18, height - 13);
+      });
+
+      const lastDevice = points[points.length - 1]?.device_id || "最近上报数据";
+      document.getElementById("chart-device-label").textContent = `${lastDevice} · 最近 ${points.length} 条记录`;
+    }
+
+    async function dispatchRescue(eventId) {
+      const form = new FormData();
+      form.append("assignee", "hq_operator");
+      const resp = await fetch(`/api/v1/rescue/${eventId}/dispatch`, { method: "POST", body: form });
+      if (!resp.ok) {
+        alert("派遣状态更新失败");
+        return;
+      }
+      await refreshOverview();
+    }
+
+    async function refreshOverview() {
+      const resp = await fetch("/api/v1/dashboard/overview");
+      if (!resp.ok) return;
+      const data = await resp.json();
+      const devices = data.devices || [];
+      const rescues = data.rescue_events || [];
+      const events = data.recent_events || [];
+
+      document.getElementById("metric-devices").textContent = devices.length;
+      document.getElementById("metric-rescue").textContent = rescues.filter(item => item.rescue_status !== "dispatched").length;
+      document.getElementById("metric-location").textContent = devices[0] ? coordinateText(devices[0]) : "-";
+      document.getElementById("metric-env").textContent = devices[0] ? environmentText(devices[0]) : "-";
+      document.getElementById("metric-vision").textContent = devices[0] ? visionModeText(devices[0].latest_vision_mode) : "-";
+      document.getElementById("metric-voice").textContent = events.filter(event => event.event_type === "voice_message").length;
+
+      document.getElementById("situation-grid").innerHTML = renderSituation(devices, rescues);
+      document.getElementById("device-list").innerHTML = devices.length ? devices.map(renderDevice).join("") : `<div class="empty">暂无设备上报</div>`;
+      document.getElementById("rescue-list").innerHTML = rescues.length ? rescues.map(renderRescue).join("") : `<div class="empty">暂无救援告警</div>`;
+      document.getElementById("event-list").innerHTML = events.length ? events.slice(0, 8).map(renderEvent).join("") : `<div class="empty">暂无总部消息</div>`;
+      drawTelemetryChart(data.telemetry_history || []);
+    }
+
+
+    async function refreshAll() {
+      await refreshOverview();
+    }
+
+    function setConnection(state, text) {
+      const dot = document.getElementById("ws-dot");
+      dot.className = `dot ${state}`;
+      document.getElementById("ws-state").textContent = text;
+    }
+
+    function setupRealtime() {
+      const protocol = window.location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${protocol}://${window.location.host}/ws/dashboard`);
+      ws.onmessage = async () => refreshAll();
+      ws.onopen = () => {
+        setConnection("online", "实时连接");
+        ws.send("ping");
+      };
+      ws.onerror = () => setConnection("warn", "连接异常");
+      ws.onclose = () => {
+        setConnection("offline", "正在重连");
+        setTimeout(setupRealtime, 2000);
+      };
+    }
+
+    updateClock();
+    drawTelemetryChart(initialTelemetryHistory);
+    refreshAll();
+    setupRealtime();
+    setInterval(updateClock, 1000);
+    setInterval(refreshAll, 15000);
+  </script>
+</body>
+</html>
